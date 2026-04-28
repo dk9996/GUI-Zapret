@@ -1,0 +1,25 @@
+{
+  "version": 4,
+  "configurePresets": [
+    {
+      "name": "qt-debug",
+      "displayName": "Qt 6 Debug (MSVC x64)",
+      "generator": "Ninja",
+      "binaryDir": "${sourceDir}/out/build/qt-debug",
+      "cacheVariables": {
+        "CMAKE_BUILD_TYPE": "Debug",
+        "CMAKE_PREFIX_PATH": "C:/Qt/6.11.0/msvc2022_64"
+      }
+    },
+    {
+      "name": "qt-release",
+      "displayName": "Qt 6 Release (MSVC x64)",
+      "generator": "Ninja",
+      "binaryDir": "${sourceDir}/out/build/qt-release",
+      "cacheVariables": {
+        "CMAKE_BUILD_TYPE": "Release",
+        "CMAKE_PREFIX_PATH": "C:/Qt/6.11.0/msvc2022_64"
+      }
+    }
+  ]
+}

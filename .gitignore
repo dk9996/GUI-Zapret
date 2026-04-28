@@ -1,0 +1,87 @@
+# =========================
+# Сборка CMake
+# =========================
+out/
+build/
+build-*/
+cmake-build-*/
+CMakeCache.txt
+CMakeFiles/
+CMakeScripts/
+cmake_install.cmake
+install_manifest.txt
+Testing/
+_deps/
+
+# =========================
+# Visual Studio
+# =========================
+.vs/
+*.vcxproj.user
+*.suo
+*.user
+*.aps
+*.ncb
+*.opensdf
+*.sdf
+*.cachefile
+*.VC.db
+*.VC.opendb
+
+# =========================
+# Qt
+# =========================
+*.autosave
+moc_*.cpp
+moc_*.h
+qrc_*.cpp
+ui_*.h
+*.qmlc
+*.jsc
+Makefile*
+
+# =========================
+# Бинарники / артефакты сборки
+# =========================
+*.exe
+*.dll
+*.pdb
+*.ilk
+*.exp
+*.lib
+*.obj
+*.o
+*.a
+*.so
+*.dylib
+
+# =========================
+# Inno Setup — выходной установщик
+# =========================
+installer/Output/
+installer/*.exe
+
+# =========================
+# Прочее
+# =========================
+*.log
+*.tmp
+*.bak
+*~
+.DS_Store
+Thumbs.db
+
+# =========================
+# IDE / редакторы
+# =========================
+.idea/
+.vscode/
+*.swp
+*.swo
+
+# =========================
+# Личные настройки CMake пользователя.
+# CMakeUserPresets.json содержит абсолютные пути (C:/Qt/...) и не
+# переносится между машинами. Каждый разработчик создаёт свой.
+# =========================
+CMakeUserPresets.json

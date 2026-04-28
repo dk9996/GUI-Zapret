@@ -1,0 +1,57 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 256 256">
+  <!-- Фон-градиент -->
+  <defs>
+    <linearGradient id="shieldGrad" x1="0%" y1="0%" x2="0%" y2="100%">
+      <stop offset="0%" stop-color="#3b82f6"/>
+      <stop offset="100%" stop-color="#1e40af"/>
+    </linearGradient>
+    <linearGradient id="zGrad" x1="0%" y1="0%" x2="0%" y2="100%">
+      <stop offset="0%" stop-color="#ffffff"/>
+      <stop offset="100%" stop-color="#dbeafe"/>
+    </linearGradient>
+  </defs>
+
+  <!-- Щит -->
+  <path d="M 128 16
+           L 224 48
+           L 224 128
+           Q 224 200 128 240
+           Q 32 200 32 128
+           L 32 48
+           Z"
+        fill="url(#shieldGrad)"
+        stroke="#1e3a8a"
+        stroke-width="4"
+        stroke-linejoin="round"/>
+
+  <!-- Внутренний контур -->
+  <path d="M 128 32
+           L 208 58
+           L 208 128
+           Q 208 188 128 222
+           Q 48 188 48 128
+           L 48 58
+           Z"
+        fill="none"
+        stroke="#60a5fa"
+        stroke-width="2"
+        opacity="0.6"/>
+
+  <!-- Буква Z -->
+  <path d="M 78 90
+           L 178 90
+           L 178 110
+           L 110 168
+           L 178 168
+           L 178 188
+           L 78 188
+           L 78 168
+           L 146 110
+           L 78 110
+           Z"
+        fill="url(#zGrad)"
+        stroke="#1e3a8a"
+        stroke-width="2"
+        stroke-linejoin="round"/>
+</svg>
