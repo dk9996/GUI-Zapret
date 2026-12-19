@@ -10,8 +10,8 @@ class QProcess;
 class QTimer;
 
 // Запускает .bat из сборки zapret через cmd.
-// Bat-файл сам делает start /min winws.exe и завершается.
-// Поэтому "запущено ли" определяется по наличию winws.exe в системе.
+// Bat-файл запускает winws.exe или winws2.exe и завершается.
+// Состояние определяется по процессам ядра.
 class BatController : public QObject
 {
     Q_OBJECT
@@ -29,7 +29,7 @@ public:
     QString lastBatName() const { return m_lastBatName; }
 
     bool start(const QString &batName);
-    void stop();
+    bool stop();
 
 signals:
     void runningChanged(bool running);
@@ -46,6 +46,5 @@ private:
     QPointer<QProcess> m_batProc;
     QString m_lastBatName;
 
-    static int countWinwsProcesses();
-    static bool killAllWinws();
+    bool stopProcesses();
 };

@@ -166,4 +166,5 @@ private:
 
     // Таймер тихой проверки обновлений (раз в час, но реальный запрос делаем раз в сутки)
     QTimer *m_updateCheckTimer = nullptr;
+    QString m_installTargetDir;
 };

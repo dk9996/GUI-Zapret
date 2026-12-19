@@ -11,6 +11,7 @@ int main(int argc, char *argv[])
 {
     QApplication app(argc, argv);
     app.setApplicationName("ZapretGUI");
+    app.setApplicationVersion(ZAPRETGUI_VERSION);
     app.setOrganizationName("ZapretGUI");
     app.setStyle(QStyleFactory::create("Fusion"));
     app.setQuitOnLastWindowClosed(false);

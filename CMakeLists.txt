@@ -1,5 +1,5 @@
 cmake_minimum_required(VERSION 3.16)
-project(ZapretGUI VERSION 0.4.0 LANGUAGES CXX)
+project(ZapretGUI VERSION 1.1.0 LANGUAGES CXX)
 
 set(CMAKE_CXX_STANDARD 17)
 set(CMAKE_CXX_STANDARD_REQUIRED ON)
@@ -52,6 +52,8 @@ add_executable(ZapretGUI WIN32
     resources/app.rc
 )
 
+target_compile_definitions(ZapretGUI PRIVATE ZAPRETGUI_VERSION="${PROJECT_VERSION}")
+
 target_link_libraries(ZapretGUI PRIVATE
     Qt6::Core
     Qt6::Gui
@@ -64,6 +66,8 @@ if(MSVC)
     target_link_options(ZapretGUI PRIVATE
         "/MANIFESTUAC:level='requireAdministrator' uiAccess='false'"
     )
+elseif(MINGW)
+    target_compile_definitions(ZapretGUI PRIVATE ZAPRETGUI_EMBED_ELEVATION_MANIFEST)
 endif()
 
 set_target_properties(ZapretGUI PROPERTIES
