@@ -8,8 +8,7 @@
 #include "DraggableTable.h"
 #include "ThemeManager.h"
 #include "DebugLog.h"
-#include <functional>
-#include <memory>
+#include <utility>
 
 #include <QTabWidget>
 #include <QVBoxLayout>
@@ -40,8 +39,6 @@
 #include <QStyle>
 #include <QTimer>
 #include <QDialog>
-#include <QDialogButtonBox>
-#include <QRadioButton>
 #include <QGroupBox>
 #include <QCheckBox>
 
@@ -122,12 +119,13 @@ MainWindow::MainWindow(QWidget *parent)
 
     // Updater
     connect(m_updater, &Updater::releasesError, this, [this](const QString &msg) {
-        // Если идёт загрузка — прячем прогресс-бар
-        if (m_downloadBar) m_downloadBar->setVisible(false);
-        if (m_downloadLabel) m_downloadLabel->setText("");
-        if (m_updateBtn) m_updateBtn->setEnabled(true);
-        QMessageBox::warning(this, "Обновление", msg);
+        m_installTargetDir.clear();
+        if (m_updater->isInstalling()) {
+            appendLog(msg);
+            return;
+        }
         refreshUpdateButton();
+        QMessageBox::warning(this, "Обновление", msg);
     });
     connect(m_updater, &Updater::installLog, this, &MainWindow::appendLog);
     connect(m_updater, &Updater::downloadProgress, this,
@@ -152,7 +150,8 @@ MainWindow::MainWindow(QWidget *parent)
                 .arg(received / (1024.0 * 1024.0), 0, 'f', 1));
         }
     });
-    connect(m_updater, &Updater::installFinished, this, [this](bool ok, const QString &msg) {
+    connect(m_updater, &Updater::installFinished, this,
+            [this](bool ok, const QString &msg, const QString &installedDir) {
         appendLog(msg);
         if (m_downloadBar) {
             m_downloadBar->setVisible(false);
@@ -161,14 +160,28 @@ MainWindow::MainWindow(QWidget *parent)
         }
         if (m_updateBtn) m_updateBtn->setEnabled(true);
         if (m_downloadLabel) m_downloadLabel->setText("");
+        m_startStopBtn->setEnabled(true);
+        m_autoTuneBtn->setEnabled(true);
 
         if (ok) {
-            QMessageBox::information(this, "Готово", msg);
+            const QString selectedBat = m_batCombo->currentText();
+            m_settings.zapretDir = installedDir;
+            m_zapretDirEdit->setText(installedDir);
+            m_settingsZapretDirEdit->setText(installedDir);
+            m_bat->setZapretDir(installedDir);
             refreshBatList();
-            if (m_localVersionLabel) {
-                const QString v = Updater::detectLocalVersion(m_settings.zapretDir);
-                m_localVersionLabel->setText(v.isEmpty() ? "не установлен" : v);
+            if (m_batCombo->findText(selectedBat) < 0) {
+                const int defaultBat = m_batCombo->findText("general.bat");
+                if (defaultBat >= 0) m_batCombo->setCurrentIndex(defaultBat);
             }
+            m_settings.activeBat = m_batCombo->currentText();
+            m_settings.save();
+            refreshDomainTable();
+            refreshAutostartUi();
+            if (m_localVersionLabel) {
+                m_localVersionLabel->setText(Updater::detectLocalVersion(installedDir));
+            }
+            QMessageBox::information(this, "Готово", msg);
         } else {
             QMessageBox::warning(this, "Ошибка", msg);
         }
@@ -838,10 +851,12 @@ void MainWindow::refreshUpdateButton()
 {
     if (!m_updateBtn) return;
     // Если идёт скачивание — кнопку и подпись не трогаем
-    if (m_downloadBar && m_downloadBar->isVisible()) return;
+    if (m_updater->isInstalling() || !m_installTargetDir.isEmpty()
+        || (m_downloadBar && m_downloadBar->isVisible())) return;
 
     const QString local = Updater::detectLocalVersion(m_settings.zapretDir);
     const QString remote = m_settings.latestKnownVersion;
+    m_updateBtn->setEnabled(true);
 
     if (local.isEmpty()) {
         // zapret не установлен
@@ -850,16 +865,13 @@ void MainWindow::refreshUpdateButton()
         m_downloadLabel->setText(remote.isEmpty()
             ? "zapret не установлен"
             : QString("zapret не установлен. Доступна версия %1").arg(remote));
-    } else if (!remote.isEmpty() && local != remote) {
-        // Доступно обновление
-        m_updateBtn->setText(QString("Обновить до %1").arg(remote));
+    } else if (Updater::isUpdateAvailable(local, remote)) {
+        m_updateBtn->setText("Обновить");
         m_updateBtn->setVisible(true);
-        m_downloadLabel->setText(QString("Установлено: %1").arg(local));
+        m_downloadLabel->setText(QString("Установлено: %1. Доступно: %2").arg(local, remote));
     } else {
-        // Установлена актуальная версия — кнопка не нужна
         m_updateBtn->setVisible(false);
-        m_downloadLabel->setText(local.isEmpty() ? "" :
-            QString("Установлена версия %1 (актуальная)").arg(local));
+        m_downloadLabel->setText(QString("Установлено: %1").arg(local));
     }
 }
 
@@ -957,6 +969,7 @@ void MainWindow::onToggleAutostart()
 
 void MainWindow::onUpdateZapret()
 {
+    if (m_updater->isInstalling() || !m_installTargetDir.isEmpty()) return;
     // Если папка не выбрана — предлагаем два варианта:
     // в папку программы (по умолчанию) или вручную выбрать.
     if (m_settings.zapretDir.isEmpty()) {
@@ -1009,60 +1022,10 @@ void MainWindow::onUpdateZapret()
         m_bat->setZapretDir(chosen);
     }
 
-    // Сначала запрашиваем список релизов
-    appendLog("Запрашиваю список релизов...");
+    m_installTargetDir = m_settings.zapretDir;
     m_updateBtn->setEnabled(false);
-
-    auto onceConn = std::make_shared<QMetaObject::Connection>();
-    *onceConn = connect(m_updater, &Updater::releasesReady, this,
-        [this, onceConn](const QStringList &items) {
-        QObject::disconnect(*onceConn);
-        m_updateBtn->setEnabled(true);
-
-        // Диалог выбора версии и режима
-        QDialog dlg(this);
-        dlg.setWindowTitle("Обновление zapret");
-        auto *lay = new QVBoxLayout(&dlg);
-
-        lay->addWidget(new QLabel("Выберите версию:"));
-        auto *combo = new QComboBox;
-        for (const QString &s : items) {
-            const QStringList parts = s.split('|');
-            combo->addItem(parts.value(0), parts.value(1));
-        }
-        lay->addWidget(combo);
-
-        auto *gb = new QGroupBox("Режим установки");
-        auto *gbl = new QVBoxLayout(gb);
-        auto *rbFull = new QRadioButton(
-            "Полная установка (заменить все файлы, сохранив *-user.txt)");
-        auto *rbBin = new QRadioButton(
-            "Только bin\\ и базовые списки (.bat не трогать)");
-        rbFull->setChecked(true);
-        gbl->addWidget(rbFull);
-        gbl->addWidget(rbBin);
-        lay->addWidget(gb);
-
-        auto *bb = new QDialogButtonBox(QDialogButtonBox::Ok | QDialogButtonBox::Cancel);
-        connect(bb, &QDialogButtonBox::accepted, &dlg, &QDialog::accept);
-        connect(bb, &QDialogButtonBox::rejected, &dlg, &QDialog::reject);
-        lay->addWidget(bb);
-
-        if (dlg.exec() != QDialog::Accepted) return;
-
-        const QString url = combo->currentData().toString();
-        const Updater::Mode mode = rbFull->isChecked() ?
-            Updater::Mode::FullInstall : Updater::Mode::BinOnly;
-
-        // Перед обновлением — остановить любой работающий обход
-        if (m_bat->isRunning()) m_bat->stop();
-
-        appendLog(QString("Скачиваю %1 (%2)").arg(combo->currentText())
-            .arg(rbFull->isChecked() ? "полная" : "только bin"));
-        m_updater->installRelease(url, m_settings.zapretDir, mode);
-    });
-
-    m_updater->fetchReleases();
+    m_downloadLabel->setText("Проверка обновлений…");
+    m_updater->fetchLatest();
 }
 
 void MainWindow::onCheckAllDomains()
@@ -1131,7 +1094,9 @@ void MainWindow::onAddToHostlist()
                 "Перезапустить обход сейчас, чтобы применить изменения?") == QMessageBox::Yes) {
                 const QString cur = m_batCombo->currentText();
                 m_bat->stop();
-                QTimer::singleShot(1500, this, [this, cur]() { m_bat->start(cur); });
+                QTimer::singleShot(1500, this, [this, cur]() {
+                    if (!m_updater->isInstalling()) m_bat->start(cur);
+                });
             }
         }
     } else {
@@ -1190,7 +1155,7 @@ void MainWindow::setRunningState(bool running)
                 ? "<span style='color:#888'>—</span>"
                 : QString("<b>%1</b>").arg(batName));
         }
-        statusBar()->showMessage(QString("winws запущен (%1)")
+        statusBar()->showMessage(QString("Ядро zapret запущено (%1)")
             .arg(batName.isEmpty() ? "?" : batName));
     } else {
         m_startStopBtn->setText("Запустить");
@@ -1268,7 +1233,7 @@ void MainWindow::onTuneFinished(const QString &best)
             // от перебора полностью освободиться. Без этого был случай,
             // когда программа падала из-за гонки.
             QTimer::singleShot(2000, this, [this, best]() {
-                m_bat->start(best);
+                if (!m_updater->isInstalling()) m_bat->start(best);
             });
         }
     } else {
@@ -1374,7 +1339,6 @@ void MainWindow::onCheckUpdatesNow()
 
 void MainWindow::onLatestVersionInfo(const QString &tag, const QString &url)
 {
-    Q_UNUSED(url);
     m_settings.lastUpdateCheck = QDateTime::currentDateTime();
 
     const QString prevKnown = m_settings.latestKnownVersion;
@@ -1390,12 +1354,30 @@ void MainWindow::onLatestVersionInfo(const QString &tag, const QString &url)
 
     appendLog(QString("Последний релиз zapret на GitHub: %1").arg(tag));
 
-    // Обновляем кнопку «Скачать» / «Обновить» / скрыта
+    const bool isNewer = Updater::isUpdateAvailable(local, tag);
+    const QString targetDir = std::exchange(m_installTargetDir, QString());
     refreshUpdateButton();
+
+    if (!targetDir.isEmpty()) {
+        if (targetDir != m_settings.zapretDir || (!local.isEmpty() && !isNewer)) return;
+        if (m_tuner->isRunning()) {
+            QMessageBox::warning(this, "Обновление", "Остановите автоподбор перед обновлением");
+            return;
+        }
+        if (!m_bat->stop()) {
+            QMessageBox::warning(this, "Обновление", "Не удалось остановить ядро zapret");
+            return;
+        }
+
+        m_updateBtn->setEnabled(false);
+        m_startStopBtn->setEnabled(false);
+        m_autoTuneBtn->setEnabled(false);
+        m_updater->installRelease(url, targetDir);
+        return;
+    }
 
     // Уведомление в трее: только если есть обновление, оно ещё не показывалось,
     // и опция включена.
-    const bool isNewer = !local.isEmpty() && local != tag;
     const bool alreadyNotified = (prevKnown == tag);
 
     if (isNewer && !alreadyNotified && m_settings.notifyOnUpdate

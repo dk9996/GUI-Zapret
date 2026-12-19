@@ -2,3 +2,7 @@
 // возьмёт первую иконку с самым младшим ID для отображения в проводнике
 // и в панели задач.
 IDI_ICON1 ICON "icon.ico"
+
+#ifdef ZAPRETGUI_EMBED_ELEVATION_MANIFEST
+1 24 "elevation.manifest"
+#endif

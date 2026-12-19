@@ -9,25 +9,29 @@
 ; После компиляции получится setup.exe в папке Output\
 
 #define MyAppName "Zapret GUI"
-#define MyAppVersion "1.0.6 "
+#define MyAppVersion "1.1.0"
 #define MyAppPublisher "ZapretGUI"
 #define MyAppExeName "ZapretGUI.exe"
 
 ; Папка с собранным приложением (.exe + Qt DLL после windeployqt).
-; Поменяй путь под себя.
-#define BuildDir "..\out\build\qt-release\bin"
+; При сборке через ISCC можно задать путь ключом /DBuildDir.
+#ifndef BuildDir
+  #define BuildDir "..\out\build\qt-release\bin"
+#endif
 
 [Setup]
 AppId={{A8F39C2D-4E6B-4F1B-9C8E-1A2B3C4D5E6F}
 AppName={#MyAppName}
 AppVersion={#MyAppVersion}
+VersionInfoVersion={#MyAppVersion}
 AppPublisher={#MyAppPublisher}
 DefaultDirName={localappdata}\Programs\ZapretGUI
 DefaultGroupName={#MyAppName}
 DisableProgramGroupPage=yes
 PrivilegesRequired=lowest
 PrivilegesRequiredOverridesAllowed=dialog
-ArchitecturesInstallIn64BitMode=x64
+ArchitecturesAllowed=x64compatible
+ArchitecturesInstallIn64BitMode=x64compatible
 OutputBaseFilename=ZapretGUI-Setup-{#MyAppVersion}
 Compression=lzma2/ultra
 SolidCompression=yes
